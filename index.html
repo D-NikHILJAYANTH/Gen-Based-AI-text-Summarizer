@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Text Summarizer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Modern Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(180deg, #050508 0%, #0a0a0f 50%, #060608 100%);
+            --card-bg: rgba(13, 17, 23, 0.85);
+            --accent: #06b6d4;
+            --accent-soft: rgba(56, 189, 248, 0.25);
+            --text-main: #f9fafb;
+            --text-muted: #9ca3af;
+            --border-subtle: rgba(148, 163, 184, 0.3);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(0, 255, 242, 0.4) #0a0a0f;
+        }
+        html::-webkit-scrollbar {
+            width: 10px;
+        }
+        html::-webkit-scrollbar-track {
+            background: #0a0a0f;
+        }
+        html::-webkit-scrollbar-thumb {
+            background: rgba(0, 255, 242, 0.35);
+            border-radius: 5px;
+        }
+        html::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 255, 242, 0.55);
+        }
+
+        body {
+            margin: 0;
+            font-family: "Poppins", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 24px;
+            color: var(--text-main);
+            overflow: auto;
+        }
+
+        .binary-bg {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+            display: grid;
+            grid-template-columns: repeat(var(--cols, 80), 1fr);
+            grid-template-rows: repeat(var(--rows, 50), 1fr);
+            gap: 0 1px;
+            padding: 0;
+            font-family: "SF Mono", "Consolas", "Monaco", monospace;
+            font-size: var(--binary-size, 12px);
+            font-weight: 600;
+            color: #00fff2;
+            line-height: 1.1;
+            align-items: center;
+            justify-items: center;
+        }
+        .binary-bg span {
+            animation: binary-slide 2.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+            text-shadow:
+                0 0 6px currentColor,
+                0 0 12px currentColor,
+                0 0 20px #00fff2,
+                0 0 28px rgba(0, 255, 242, 0.6);
+        }
+        @keyframes binary-slide {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100%); }
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 1280px;
+            background: linear-gradient(145deg, rgba(15, 23, 42, 0.95), rgba(15, 23, 42, 0.85));
+            border-radius: 24px;
+            padding: 28px 28px 24px;
+            box-shadow:
+                0 24px 80px rgba(15, 23, 42, 0.8),
+                0 0 0 1px rgba(148, 163, 184, 0.3);
+            backdrop-filter: blur(18px);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+
+        .title-block {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-badge {
+            width: 40px;
+            height: 40px;
+            border-radius: 16px;
+            background: radial-gradient(circle at 0 0, #22d3ee, #4f46e5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 12px 30px rgba(34, 211, 238, 0.5);
+            font-size: 20px;
+        }
+
+        h1 {
+            font-size: 22px;
+            font-weight: 600;
+            margin: 0;
+            letter-spacing: 0.03em;
+        }
+
+        .subtitle {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .chip {
+            font-size: 11px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            background: radial-gradient(circle at top left, rgba(56, 189, 248, 0.12), transparent);
+            color: var(--text-muted);
+        }
+
+        .upload-zone {
+            border: 2px dashed var(--border-subtle);
+            border-radius: 14px;
+            padding: 14px 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+            background: rgba(15, 23, 42, 0.6);
+            margin-bottom: 10px;
+        }
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: var(--accent);
+            background: var(--accent-soft);
+        }
+        .upload-zone.has-file {
+            border-style: solid;
+            border-color: rgba(34, 211, 238, 0.5);
+            background: rgba(34, 211, 238, 0.08);
+        }
+        .upload-zone input[type="file"] {
+            display: none;
+        }
+        .upload-zone .upload-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .upload-zone .upload-label strong {
+            color: var(--accent);
+        }
+        .upload-zone .file-name {
+            font-size: 11px;
+            color: var(--accent);
+            margin-top: 6px;
+            word-break: break-all;
+        }
+        .input-tabs {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+        .input-tabs .tab {
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            cursor: pointer;
+            border: 1px solid var(--border-subtle);
+            background: rgba(15, 23, 42, 0.6);
+            color: var(--text-muted);
+            transition: background 0.2s, color 0.2s, border-color 0.2s;
+        }
+        .input-tabs .tab.active {
+            background: var(--accent-soft);
+            color: var(--accent);
+            border-color: rgba(34, 211, 238, 0.5);
+        }
+        .input-tabs .tab:hover:not(.active) {
+            color: var(--text-main);
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+            gap: 16px;
+        }
+
+        .panel {
+            background: radial-gradient(circle at top left, rgba(56, 189, 248, 0.1), rgba(15, 23, 42, 0.9));
+            border-radius: 18px;
+            padding: 18px 18px 14px;
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            box-shadow:
+                inset 0 1px 0 rgba(248, 250, 252, 0.08),
+                0 14px 25px rgba(15, 23, 42, 0.9);
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            position: relative;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .panel-title {
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .panel-meta {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .panel-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .lang-select {
+            padding: 4px 8px;
+            border-radius: 999px;
+            border: 1px solid var(--border-subtle);
+            background: rgba(15, 23, 42, 0.95);
+            color: var(--text-main);
+            font-size: 11px;
+            outline: none;
+        }
+
+        .history-panel {
+            position: absolute;
+            right: 12px;
+            top: 48px;
+            width: 70%;
+            max-width: 700px;
+            max-height: 300px;
+            overflow-y: auto;
+            background: rgba(15, 23, 42, 0.98);
+            border: 1px solid var(--border-subtle);
+            border-radius: 14px;
+            box-shadow: 0 18px 50px rgba(0,0,0,0.5);
+            padding: 8px;
+            display: none;
+            z-index: 5;
+        }
+        .history-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 10px;
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            border-radius: 12px;
+            margin-bottom: 6px;
+            background: rgba(15, 23, 42, 0.95);
+        }
+        .history-title {
+            flex: 1;
+            font-size: 12px;
+            color: var(--text-main);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .history-meta {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-left: 8px;
+        }
+        .history-actions {
+            display: inline-flex;
+            gap: 6px;
+        }
+        .history-empty {
+            font-size: 12px;
+            color: var(--text-muted);
+            padding: 10px;
+            text-align: center;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 280px;
+            max-height: 420px;
+            padding: 10px 11px;
+            border-radius: 14px;
+            border: 1px solid var(--border-subtle);
+            resize: vertical;
+            font-size: 14px;
+            font-family: inherit;
+            background: radial-gradient(circle at top left, rgba(15, 23, 42, 0.95), rgba(15, 23, 42, 0.98));
+            color: var(--text-main);
+            outline: none;
+            box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.9);
+            scrollbar-width: thin;
+            scrollbar-color: rgba(0, 255, 242, 0.35) rgba(15, 23, 42, 0.98);
+        }
+
+        textarea::placeholder {
+            color: rgba(148, 163, 184, 0.8);
+        }
+        textarea::-webkit-scrollbar {
+            width: 6px;
+        }
+        textarea::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.98);
+            border-radius: 3px;
+        }
+        textarea::-webkit-scrollbar-thumb {
+            background: rgba(0, 255, 242, 0.35);
+            border-radius: 3px;
+        }
+        textarea::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 255, 242, 0.5);
+        }
+
+        .stats-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .stats-row span {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 6px;
+            flex-wrap: wrap;
+        }
+
+        .numeric-input {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .numeric-input input[type="number"] {
+            width: 82px;
+            padding: 4px 8px;
+            border-radius: 999px;
+            border: 1px solid var(--border-subtle);
+            background: rgba(15, 23, 42, 0.95);
+            color: var(--text-main);
+            font-size: 12px;
+            outline: none;
+        }
+
+        .button-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 7px 14px;
+            border: none;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #22d3ee, #4f46e5);
+            color: white;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.02em;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow:
+                0 14px 40px rgba(79, 70, 229, 0.6),
+                0 0 0 1px rgba(56, 189, 248, 0.8);
+            transition:
+                transform 0.08s ease-out,
+                box-shadow 0.12s ease-out,
+                filter 0.12s ease-out;
+            white-space: nowrap;
+        }
+
+        button.secondary {
+            background: transparent;
+            border: 1px solid rgba(148, 163, 184, 0.6);
+            box-shadow: none;
+        }
+
+        button.tiny {
+            padding: 5px 10px;
+            font-size: 11px;
+        }
+
+        button:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.08);
+            box-shadow:
+                0 0 0 1px rgba(6, 182, 212, 0.95),
+                0 0 14px rgba(6, 182, 212, 0.85),
+                0 0 28px rgba(79, 70, 229, 0.65);
+            text-shadow:
+                0 0 6px rgba(6, 182, 212, 0.9),
+                0 0 12px rgba(79, 70, 229, 0.7);
+        }
+
+        button:active {
+            transform: translateY(0);
+            box-shadow:
+                0 8px 26px rgba(79, 70, 229, 0.4),
+                0 0 0 1px rgba(56, 189, 248, 0.8);
+        }
+
+        button.secondary:hover {
+            border-color: rgba(6, 182, 212, 0.95);
+            background: rgba(6, 182, 212, 0.12);
+            color: var(--accent);
+            box-shadow:
+                0 0 12px rgba(6, 182, 212, 0.8),
+                0 0 24px rgba(79, 70, 229, 0.6);
+            text-shadow:
+                0 0 6px rgba(6, 182, 212, 0.9);
+        }
+
+        .output-area {
+            flex: 1;
+            position: relative;
+        }
+
+        .output {
+            margin-top: 4px;
+            padding: 10px 11px;
+            background: radial-gradient(circle at top left, rgba(15, 23, 42, 0.95), rgba(15, 23, 42, 1));
+            border-radius: 14px;
+            min-height: 220px;
+            max-height: 420px;
+            overflow-y: auto;
+            border: 1px solid var(--border-subtle);
+            font-size: 14px;
+            line-height: 1.5;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(0, 255, 242, 0.35) rgba(15, 23, 42, 0.95);
+        }
+        .output::-webkit-scrollbar {
+            width: 6px;
+        }
+        .output::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.95);
+            border-radius: 3px;
+        }
+        .output::-webkit-scrollbar-thumb {
+            background: rgba(0, 255, 242, 0.35);
+            border-radius: 3px;
+        }
+        .output::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 255, 242, 0.5);
+        }
+
+        .placeholder {
+            color: rgba(148, 163, 184, 0.9);
+            font-size: 13px;
+        }
+
+        .ai-chat {
+            margin-top: 10px;
+            border: 1px solid var(--border-subtle);
+            border-radius: 14px;
+            background: radial-gradient(circle at top left, rgba(15, 23, 42, 0.95), rgba(15, 23, 42, 1));
+            overflow: hidden;
+            position: relative;
+        }
+        .ai-chat-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            font-size: 12px;
+            color: var(--text-muted);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+        }
+        .ai-chat-messages {
+            max-height: 220px;
+            min-height: 120px;
+            overflow-y: auto;
+            padding: 10px 12px;
+            padding-right: 80px;
+            font-size: 14px;
+            line-height: 1.5;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(0, 255, 242, 0.35) rgba(15, 23, 42, 0.95);
+            position: relative;
+        }
+        .ai-chat-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+        .ai-chat-messages::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.95);
+            border-radius: 3px;
+        }
+        .ai-chat-messages::-webkit-scrollbar-thumb {
+            background: rgba(0, 255, 242, 0.35);
+            border-radius: 3px;
+        }
+        .ai-chat-messages::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 255, 242, 0.5);
+        }
+        .ai-msg {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .ai-msg .label {
+            min-width: 38px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+        .ai-msg .bubble {
+            flex: 1;
+            background: rgba(34, 211, 238, 0.08);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            padding: 8px 10px;
+            border-radius: 12px;
+        }
+        .ai-msg.user .bubble {
+            background: rgba(79, 70, 229, 0.12);
+        }
+        .ai-chat-input {
+            display: flex;
+            gap: 8px;
+            padding: 10px;
+            border-top: 1px solid rgba(148, 163, 184, 0.25);
+            background: rgba(15, 23, 42, 0.98);
+        }
+        .ai-chat-input input {
+            flex: 1;
+            padding: 8px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--border-subtle);
+            background: rgba(15, 23, 42, 0.95);
+            color: var(--text-main);
+            font-size: 12px;
+            outline: none;
+        }
+        .ai-chat-input button {
+            padding: 7px 14px;
+        }
+
+        .loader {
+            display: none;
+            font-size: 11px;
+            color: var(--accent);
+            margin-top: 6px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .dot-pulse {
+            display: inline-flex;
+            gap: 3px;
+        }
+
+        .dot-pulse span {
+            width: 4px;
+            height: 4px;
+            border-radius: 999px;
+            background-color: var(--accent);
+            opacity: 0.6;
+            animation: pulse 0.9s infinite alternate;
+        }
+
+        .dot-pulse span:nth-child(2) {
+            animation-delay: 0.15s;
+        }
+
+        .dot-pulse span:nth-child(3) {
+            animation-delay: 0.3s;
+        }
+
+        @keyframes pulse {
+            to {
+                transform: translateY(-1px);
+                opacity: 1;
+            }
+        }
+
+        .footer {
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .badge-pill {
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.5);
+        }
+
+        .ai-chat-messages .mascot {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            width: 60px;
+            height: 74px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            user-select: none;
+            cursor: grab;
+            perspective: 600px;
+            transform: translateY(-50%);
+        }
+        .ai-chat .mascot.dragging {
+            cursor: grabbing;
+        }
+        .ai-chat .mascot-face {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #ffe680, #f59e0b);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.4), inset 0 -8px 16px rgba(0,0,0,0.15);
+            transform-style: preserve-3d;
+            transition: transform 0.08s ease-out, filter 0.3s;
+            position: relative;
+        }
+        .ai-chat .eye {
+            position: absolute;
+            top: 13px;
+            width: 11px;
+            height: 11px;
+            background: #fff;
+            border-radius: 50%;
+            box-shadow: 0 1px 0 rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        .ai-chat .eye.left { left: 10px; }
+        .ai-chat .eye.right { right: 10px; }
+        .ai-chat .pupil {
+            width: 4px;
+            height: 4px;
+            background: #111;
+            border-radius: 50%;
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            transition: transform 0.08s ease-out;
+        }
+        .ai-chat .mouth {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            width: 18px;
+            height: 6px;
+            transform: translateX(-50%);
+            border-radius: 0 0 30px 30px;
+            background: #111;
+            transition: all 0.15s ease-out;
+        }
+        .ai-chat .mouth.smile {
+            height: 6px;
+            border-radius: 0 0 30px 30px;
+            background: #111;
+        }
+        .ai-chat .mouth.open {
+            height: 12px;
+            width: 16px;
+            border-radius: 50%;
+            background: #111;
+        }
+        .ai-chat .mouth.o {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #111;
+        }
+        .ai-chat .mouth.grin {
+            height: 8px;
+            background: linear-gradient(#111 60%, #f87171 60%);
+            border-radius: 0 0 30px 30px;
+        }
+        .ai-chat .speech {
+            position: absolute;
+            right: 100%;
+            margin-right: 10px;
+            bottom: 42px;
+            max-width: 100px;
+            background: rgba(15, 23, 42, 0.98);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-main);
+            padding: 4px 6px;
+            border-radius: 12px;
+            font-size: 9px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+            opacity: 0;
+            transform: translateY(8px) scale(0.98);
+            transition: opacity .2s ease, transform .2s ease;
+            pointer-events: none;
+        }
+        .ai-chat .mascot.talk .speech {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+
+        @media (max-width: 800px) {
+            .container {
+                padding: 18px 16px 16px;
+            }
+            .main-grid {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+
+        @media (max-width: 480px) {
+            h1 {
+                font-size: 19px;
+            }
+        }
+    </style>
+</head>
+<body>
+<script>
+    if (!localStorage.getItem("authUser")) { window.location.href = "login.html"; }
+</script>
+<div class="binary-bg" id="binaryBg"></div>
+<div class="container">
+    <div class="header">
+        <div class="title-block">
+            <div class="logo-badge">🧠</div>
+            <div>
+                <h1>AI Text Summarizer</h1>
+                <div class="subtitle">Clean, fast summaries right in your browser · v2.0.0</div>
+            </div>
+        </div>
+        <div class="badge-pill">Client‑side · No server needed</div>
+    </div>
+
+    <div class="chip-row">
+        <div class="chip">Extractive summarization</div>
+        <div class="chip">TextRank + MMR</div>
+        <div class="chip">Importance weighting</div>
+        <div class="chip">PDF · Word · PPT upload</div>
+        <div class="chip">Lightweight · Privacy‑friendly</div>
+    </div>
+
+    <div class="main-grid">
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title">Input text</div>
+                <div class="panel-actions">
+                    <div class="panel-meta" id="inputStats">0 words · 0 characters</div>
+                    <select class="lang-select" id="inputLang"></select>
+                    <button class="secondary tiny" id="inputTranslateBtn" onclick="translateInput()">Translate</button>
+                    <button class="secondary tiny" id="inputHistoryBtn" onclick="toggleInputHistory()">History</button>
+                </div>
+            </div>
+            <div class="history-panel" id="inputHistoryPanel">
+                <div id="inputHistoryList" class="history-empty">No history yet</div>
+            </div>
+            <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+                <input type="file" id="fileInput" accept=".pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation">
+                <div class="upload-label">
+                    <span>📄</span>
+                    <span><strong>Upload PDF, Word, or PowerPoint</strong> or drag and drop</span>
+                </div>
+                <div class="file-name" id="fileName"></div>
+            </div>
+            <textarea id="inputText" placeholder="Paste or type text—or upload a PDF, Word (.docx), or PowerPoint (.pptx) above..."></textarea>
+            <div class="stats-row">
+                <span><strong>Tip:</strong> Aim for a summary around 20–30% of your original length.</span>
+            </div>
+            <div class="controls">
+                <div class="numeric-input">
+                    <span>Max summary words</span>
+                    <input type="number" id="maxLength" value="120" min="20" step="10">
+                </div>
+                <div class="button-row">
+                    <button class="secondary tiny" onclick="setSummaryPreset('short')">
+                        <span>⚡</span>
+                        <span>Short</span>
+                    </button>
+                    <button class="secondary tiny" onclick="setSummaryPreset('moderate')">
+                        <span>🎯</span>
+                        <span>Moderate</span>
+                    </button>
+                    <button class="secondary tiny" onclick="setSummaryPreset('detailed')">
+                        <span>📚</span>
+                        <span>Detailed</span>
+                    </button>
+                </div>
+                <div class="button-row">
+                    <button onclick="summarizeText()">
+                        <span>✨</span>
+                        <span>Summarize</span>
+                    </button>
+                    <button class="secondary" onclick="clearAll()">
+                        <span>🧹</span>
+                        <span>Clear</span>
+                    </button>
+                </div>
+                <div class="button-row" style="margin-top: 6px;">
+                    <button class="secondary tiny" onclick="clearAllInputHistory()">
+                        <span>🗑</span>
+                        <span>Recycle Bin</span>
+                    </button>
+                </div>
+            </div>
+            <div class="loader" id="loader">
+                <div class="dot-pulse">
+                    <span></span><span></span><span></span>
+                </div>
+                <span>Analyzing and ranking your sentences…</span>
+            </div>
+        </div>
+
+        <div class="panel output-area">
+            <div class="panel-header">
+                <div class="panel-title">Summary</div>
+                <div class="panel-actions">
+                    <div class="panel-meta" id="summaryStats">0 words · 0 characters</div>
+                    <select class="lang-select" id="summaryLang"></select>
+                    <button class="secondary tiny" id="summaryTranslateBtn" onclick="translateSummary()">Translate</button>
+                    <button class="secondary tiny" id="summarySpeakBtn" onclick="speakSummary()" title="Play summary audio">🔊 Audio</button>
+                    <label class="panel-meta" style="display:inline-flex;align-items:center;gap:6px;">
+                        <input type="checkbox" id="autoTranslateSummary">
+                        <span>Auto</span>
+                    </label>
+                </div>
+            </div>
+            <div class="output" id="outputText">
+                <div class="placeholder">
+                    Your summary will appear here. Click “Summarize” to generate a condensed version of your text while keeping the key ideas.
+                </div>
+            </div>
+            <div class="controls" style="margin-top: 8px;">
+                <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 8px;">
+                    Download summary (optional):
+                </div>
+                <div class="button-row" style="flex-wrap: wrap; gap: 6px;">
+                    <button class="secondary" onclick="copySummary()">
+                        <span>📋</span>
+                        <span>Copy</span>
+                    </button>
+                    <button class="secondary" onclick="downloadSummaryPdf()" title="Download as PDF">
+                        <span>📄</span>
+                        <span>PDF</span>
+                    </button>
+                    <button class="secondary" onclick="downloadSummaryWord()" title="Download as Word">
+                        <span>📝</span>
+                        <span>Word</span>
+                    </button>
+                    <button class="secondary" onclick="downloadSummaryPpt()" title="Download as PowerPoint">
+                        <span>📊</span>
+                        <span>PPT</span>
+                    </button>
+                    <button class="secondary" onclick="speakSummary()" title="Play summary audio">
+                        <span>🔊</span>
+                        <span>Audio</span>
+                    </button>
+                </div>
+            </div>
+            <div class="ai-chat">
+                <div class="ai-chat-header">
+                    <div>AI Chat</div>
+                    <div style="font-size: 11px; color: var(--accent)">Summary‑aware</div>
+                </div>
+                <div class="ai-chat-messages" id="aiChatMessages">
+                    <div class="ai-msg">
+                        <div class="label">AI</div>
+                        <div class="bubble">Ask a question about the summary above.</div>
+                    </div>
+                    <div class="mascot" id="mascot">
+                        <div class="speech" id="mascotSpeech">Please use me!</div>
+                        <div class="mascot-face" id="mascotFace">
+                            <div class="eye left"><div class="pupil"></div></div>
+                            <div class="eye right"><div class="pupil"></div></div>
+                            <div class="mouth smile" id="mascotMouth"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="ai-chat-input">
+                    <input id="aiChatInput" type="text" placeholder="Ask about the summary…" />
+                    <button class="secondary" onclick="aiChatSend()">
+                        <span>➡️</span>
+                        <span>Send</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <div>Designed for quick reading and note‑taking.</div>
+        <div>Words are approximate based on whitespace separation.</div>
+    </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.min.js"></script>
+<script>
+    if (typeof pdfjsLib !== 'undefined') {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+</script>
+<script src="app.js"></script>
+<!-- app logic in app.js -->
+
+</body>
+</html>
